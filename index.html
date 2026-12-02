@@ -138,12 +138,13 @@ footer a{color:var(--muted)}
     <h2>Export</h2>
     <div class="export">
       <button class="primary" id="pdfBtn">Download PDF</button>
+      <button class="dark" id="docBtn">Download Word</button>
       <button id="saveBtn">Save feedback file</button>
       <label for="openFile" class="chk" style="margin:0"><span class="hint" style="margin:0">Open a saved file:</span></label>
       <input type="file" id="openFile" accept=".json,application/json" style="width:auto;border:0;padding:0">
       <button id="clearBtn">Start over</button>
     </div>
-    <p class="hint">In the PDF, each time stamp is a link that opens the video at that moment. The PDF supports English text.</p>
+    <p class="hint">In the PDF, each time stamp is a link that opens the video at that moment. Word files also keep the links and support any language, including Korean. The PDF supports English text only.</p>
   </section>
 </main>
 <footer>Made by Dr. Henry Yu · <a href="https://buymeacoffee.com/henryyu" target="_blank" rel="noopener">Buy me a coffee</a></footer>
@@ -317,6 +318,51 @@ $('pdfBtn').addEventListener('click',()=>{
   for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(9);doc.setTextColor(120);doc.text(`Page ${i} of ${n}`,W-M,doc.internal.pageSize.getHeight()-24,{align:'right'})}
   doc.save(fileBase()+'.pdf');toast('PDF downloaded.');
 });
+
+function buildDocx(D,st,TAGS,fmt,totals,overall){
+  const F='Calibri',ink='14182B',blue='2B59C3';
+  const run=(text,o={})=>new D.TextRun(Object.assign({text:String(text??''),font:F,size:22},o));
+  const link=(text,url)=>new D.ExternalHyperlink({link:url,children:[run(text,{color:blue,underline:{}})]});
+  const border={style:D.BorderStyle.SINGLE,size:4,color:'D5D8E0'};
+  const borders={top:border,bottom:border,left:border,right:border,insideHorizontal:border,insideVertical:border};
+  const cell=(children,o={})=>new D.TableCell(Object.assign({children:[new D.Paragraph({children})],margins:{top:80,bottom:80,left:100,right:100}},o));
+  const hcell=(t,w)=>cell([run(t,{bold:true,color:'FFFFFF'})],{shading:{fill:ink,type:D.ShadingType.CLEAR,color:'auto'},width:{size:w,type:D.WidthType.PERCENTAGE}});
+  const table=(rows)=>new D.Table({rows,width:{size:100,type:D.WidthType.PERCENTAGE},borders});
+  const h=(t)=>new D.Paragraph({heading:D.HeadingLevel.HEADING_2,spacing:{before:320,after:120},children:[run(t,{bold:true,size:28,color:ink})]});
+  const vurl='https://youtu.be/'+st.videoId;
+  const meta=[['Student',st.student],['Assignment',st.assignment],['Reviewer',st.reviewer],['Date',new Date().toLocaleDateString()]]
+    .map(([k,v])=>new D.Paragraph({spacing:{after:40},children:[run(k+': ',{bold:true}),run(v||'-')]}));
+  meta.push(new D.Paragraph({spacing:{after:40},children:[run('Video: ',{bold:true}),st.videoId?link(vurl,vurl):run('-')]}));
+  const cRows=[new D.TableRow({tableHeader:true,children:[hcell('Time',12),hcell('Type',16),hcell('Comment',72)]})];
+  if(st.comments.length)st.comments.forEach(c=>{const g=TAGS[c.tag]||TAGS[3];
+    cRows.push(new D.TableRow({children:[
+      cell([link(fmt(c.t),`https://youtu.be/${st.videoId}?t=${Math.floor(c.t)}`)]),
+      cell([run(g.n,{bold:true,color:g.c.replace('#','')})]),
+      new D.TableCell({margins:{top:80,bottom:80,left:100,right:100},children:String(c.text).split('\n').map(l=>new D.Paragraph({children:[run(l)]}))})]}))});
+  else cRows.push(new D.TableRow({children:[cell([run('-')]),cell([run('-')]),cell([run('No comments.')])]}));
+  const [s,m]=totals();
+  const rRows=[new D.TableRow({tableHeader:true,children:[hcell('Rubric criterion',45),hcell('Score',15),hcell('Note',40)]})];
+  st.rubric.forEach(r=>rRows.push(new D.TableRow({children:[cell([run(r.name||'-')]),cell([run(`${r.score===''?'-':r.score} / ${r.max||0}`)]),cell([run(r.note||'')])]})));
+  const tf={shading:{fill:'FDE7E2',type:D.ShadingType.CLEAR,color:'auto'}};
+  rRows.push(new D.TableRow({children:[cell([run('Total',{bold:true})],tf),cell([run(`${s} / ${m}`,{bold:true})],tf),cell([run('')],tf)]}));
+  const ov=(overall||'-').split('\n').map(l=>new D.Paragraph({spacing:{after:80},children:[run(l)]}));
+  return new D.Document({creator:st.reviewer||'Video Feedback Studio',title:'Video Feedback',
+    styles:{default:{document:{run:{font:F,size:22}}}},
+    sections:[{properties:{page:{margin:{top:1080,bottom:1080,left:1080,right:1080}}},
+      children:[new D.Paragraph({spacing:{after:200},children:[run('Video Feedback',{bold:true,size:40,color:ink})]}),
+        ...meta,h('Time-stamped comments'),table(cRows),h('Rubric'),table(rRows),h('Overall feedback'),...ov]}]});
+}
+
+function loadDocx(){return new Promise((ok,no)=>{if(window.docx)return ok(window.docx);
+  const s=document.createElement('script');s.src='docx.umd.js';s.onload=()=>window.docx?ok(window.docx):no();s.onerror=no;document.head.appendChild(s)})}
+$('docBtn').addEventListener('click',async()=>{
+  readMeta();const b=$('docBtn');b.disabled=true;b.textContent='Preparing...';
+  try{const D=await loadDocx();
+    const blob=await D.Packer.toBlob(buildDocx(D,state,TAGS,fmt,totals,$('overall').value.trim()));
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fileBase()+'.docx';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Word file downloaded.')}
+  catch(e){toast('Word export did not work. Please try again.')}
+  b.disabled=false;b.textContent='Download Word'});
 
 // save / open / clear
 $('saveBtn').addEventListener('click',()=>{readMeta();
