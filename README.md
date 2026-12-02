@@ -1,6 +1,6 @@
 # Video Feedback Studio
 
-A GoReact-style video feedback page that works with YouTube links.
+A time-stamped video feedback page that works with YouTube links.
 
 - Paste a Public or Unlisted YouTube link
 - Leave time-stamped comments (typing pauses the video)
