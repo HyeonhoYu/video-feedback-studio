@@ -49,8 +49,11 @@ button.dark{background:var(--ink);border-color:var(--ink);color:#fff}
 button.small{min-height:36px;padding:0 12px;font-size:14px}
 .setup{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:12px;align-items:end}
 .hint{font-size:13px;color:var(--muted);margin:8px 0 0}
-.work{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
-.side{display:grid;gap:18px}
+.work{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.left{display:grid;gap:18px;align-content:start}
+.right{position:relative;min-height:420px}
+.right>.card{position:absolute;inset:0;display:flex;flex-direction:column}
+.right .list{flex:1;min-height:0;max-height:none}
 .player{position:relative;aspect-ratio:16/9;background:#0d0f1a;border-radius:12px;overflow:hidden}
 .player>div,.player iframe{position:absolute;inset:0;width:100%;height:100%}
 .empty{display:grid;place-items:center;color:#9a9fb8;text-align:center;padding:20px;font-size:15px}
@@ -62,7 +65,7 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 .pin.dim{opacity:.18}
 .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .controls select{width:auto}
-.compose{margin-top:12px}
+.compose{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
 .compose-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .stamp{font:600 15px Outfit,sans-serif;background:#fde7e2;color:#a8321f;padding:6px 10px;border-radius:8px;white-space:nowrap}
 .chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted);margin:0}
@@ -128,7 +131,7 @@ kbd{font:600 12px Inter,sans-serif;background:#eef0f5;border:1px solid #d6d9e3;b
 footer{text-align:center;font-size:13px;color:var(--muted);padding:0 16px 30px}
 footer a{color:var(--muted)}
 footer img{width:72px;height:auto;display:block;margin:0 auto 6px}
-@media(max-width:900px){.setup{grid-template-columns:1fr 1fr}.setup .wide{grid-column:1/-1}.work{grid-template-columns:1fr}.list{max-height:none}}
+@media(max-width:900px){.setup{grid-template-columns:1fr 1fr}.setup .wide{grid-column:1/-1}.work{grid-template-columns:1fr}.right{min-height:0}.right>.card{position:static}.right .list{max-height:70vh}}
 @media(max-width:600px){header img{width:80px}.hd img{width:44px}.empty img{width:84px;margin-bottom:6px}.empty{font-size:14px;padding:10px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -163,10 +166,19 @@ footer img{width:72px;height:auto;display:block;margin:0 auto 6px}
   </section>
 
   <section class="work">
+    <div class="left">
     <div class="card" id="player-tools" tabindex="-1" aria-labelledby="h-player">
       <h2 id="h-player" class="sr">Video player and comment tools</h2>
       <div class="player"><div id="yt" class="empty"><div><img src="img/camera.webp" alt="">Load a YouTube video to begin.</div></div></div>
       <div class="timeline" id="timeline" aria-hidden="true" title="Click to jump"><div class="playhead" id="playhead" style="left:0"></div></div>
+      <div class="controls">
+        <button class="small" id="back5">Back 5s</button>
+        <button class="small" id="playBtn">Play / Pause</button>
+        <button class="small" id="fwd5">Forward 5s</button>
+        <label for="speed" class="chk">Speed</label>
+        <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+        <span id="clock" class="hint" style="margin:0 0 0 auto" aria-hidden="true">0:00 / 0:00</span>
+      </div>
       <div class="compose">
         <div class="compose-row">
           <span class="stamp" id="stamp">at 0:00</span>
@@ -187,15 +199,6 @@ footer img{width:72px;height:auto;display:block;margin:0 auto 6px}
             <button class="small" data-preset="glow">Strength / Suggestion</button>
             <button class="small" id="catDone" style="margin-left:auto">Done</button></div>
         </div>
-      </div>
-      <div class="controls" style="margin-top:14px">
-        <button class="small" id="back5">Back 5s</button>
-        <button class="small" id="playBtn">Play / Pause</button>
-        <button class="small" id="fwd5">Forward 5s</button>
-        <label for="speed" class="chk">Speed</label>
-        <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
-        <span id="clock" class="hint" style="margin:0 0 0 auto" aria-hidden="true">0:00 / 0:00</span>
-      </div>
         <details class="keys">
           <summary>Keyboard shortcuts</summary>
           <label class="chk" style="margin:6px 0"><input type="checkbox" id="kbd" checked> Turn on single-key shortcuts</label>
@@ -205,10 +208,10 @@ footer img{width:72px;height:auto;display:block;margin:0 auto 6px}
             <li>Shortcuts do not work while you are typing in a box.</li>
           </ul>
         </details>
+      </div>
 
     </div>
 
-    <div class="side">
       <div class="card" aria-labelledby="h-sum">
         <h2 id="h-sum">Tag summary</h2>
         <div class="srows" id="summary"></div>
@@ -219,9 +222,11 @@ footer img{width:72px;height:auto;display:block;margin:0 auto 6px}
         </div>
         <p class="hint" id="sumHint">Select a category to see only those comments and step through its moments.</p>
       </div>
+    </div>
+    <div class="right">
       <div class="card" aria-labelledby="h-com">
         <h2 id="h-com">Comments <span id="count" class="hint"></span></h2>
-        <div class="list" id="list"></div>
+        <div class="list" id="list" tabindex="-1"></div>
       </div>
     </div>
   </section>
@@ -493,7 +498,6 @@ $('list').addEventListener('click',e=>{
     editing=c.id;pendingTime=c.t;$('text').value=c.text;if(state.cats.some(k=>k.id===c.cat))$('tag').value=c.cat;$('stamp').textContent='editing '+fmt(c.t);
     $('postBtn').textContent='Save edit';$('text').focus()}
 });
-$('list').tabIndex=-1;
 $('timeline').addEventListener('click',e=>{
   if(e.target.dataset.seek){seek(+e.target.dataset.seek);return}
   const d=duration||state.dur;if(!d)return;const r=$('timeline').getBoundingClientRect();seek((e.clientX-r.left)/r.width*d);
