@@ -62,13 +62,7 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 .pin.dim{opacity:.18}
 .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .controls select{width:auto}
-.markers{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
-.mkrow{display:flex;flex-wrap:wrap;gap:8px}
-.mkb{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;font-size:14px;border-left:6px solid var(--c)}
-.mkb kbd{font:600 12px Inter,sans-serif;background:#eef0f5;border-radius:5px;padding:1px 6px}
-.mkb .n{font-weight:700;color:var(--muted)}
-.mkb.flash{background:#eef3ff}
-.compose{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.compose{margin-top:12px}
 .compose-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .stamp{font:600 15px Outfit,sans-serif;background:#fde7e2;color:#a8321f;padding:6px 10px;border-radius:8px;white-space:nowrap}
 .chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted);margin:0}
@@ -144,7 +138,7 @@ footer img{width:72px;height:auto;display:block;margin:0 auto 6px}
 <header>
   <div class="txt">
     <h1>Video Feedback Studio</h1>
-    <p>Paste a YouTube link, leave time-stamped feedback, count what you see, score the rubric, and download a PDF or Word file.</p>
+    <p>Paste a YouTube link, leave time-stamped feedback, see counts by category, score the rubric, and download a PDF or Word file.</p>
   </div>
   <img src="img/review.webp" alt="Frog Baby looking closely with a magnifying glass">
 </header>
@@ -173,31 +167,18 @@ footer img{width:72px;height:auto;display:block;margin:0 auto 6px}
       <h2 id="h-player" class="sr">Video player and comment tools</h2>
       <div class="player"><div id="yt" class="empty"><div><img src="img/camera.webp" alt="">Load a YouTube video to begin.</div></div></div>
       <div class="timeline" id="timeline" aria-hidden="true" title="Click to jump"><div class="playhead" id="playhead" style="left:0"></div></div>
-      <div class="controls">
-        <button class="small" id="back5">Back 5s</button>
-        <button class="small" id="playBtn">Play / Pause</button>
-        <button class="small" id="fwd5">Forward 5s</button>
-        <label for="speed" class="chk">Speed</label>
-        <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
-        <span id="clock" class="hint" style="margin:0 0 0 auto" aria-hidden="true">0:00 / 0:00</span>
-      </div>
-
-      <div class="markers" role="group" aria-labelledby="h-markers">
-        <h3 id="h-markers">Quick markers</h3>
-        <div class="mkrow" id="markers"></div>
-        <p class="hint">Click a marker or press its number key while the video plays. The video keeps playing, and each mark is counted in the summary.</p>
-      </div>
-
       <div class="compose">
-        <h3>Write a comment</h3>
         <div class="compose-row">
           <span class="stamp" id="stamp">at 0:00</span>
           <select id="tag" style="width:auto" aria-label="Category"></select>
           <button class="small" id="catBtn" aria-expanded="false" aria-controls="catPanel">Edit categories</button>
           <label class="chk"><input type="checkbox" id="resume" checked> Resume after posting</label>
         </div>
-        <div class="catpanel" id="catPanel" hidden>
-          <label>Categories for this review (also used for new reviews). The first nine become marker keys 1 to 9.</label>
+        <label for="text" class="sr">Comment</label>
+        <textarea id="text" rows="3" placeholder="Pick a category, then start typing to pause the video. Write the strength or suggestion here. Enter posts, Shift+Enter adds a line."></textarea>
+        <div class="compose-row" style="margin-top:8px"><button class="dark" id="postBtn">Post comment</button></div>
+        <div class="catpanel" style="margin-top:4px" id="catPanel" hidden>
+          <label>Categories for this review (also used for new reviews).</label>
           <div id="catList"></div>
           <div class="catrow"><input type="text" id="catNew" placeholder="Add a category, e.g. Higher-level questions" aria-label="New category name"><button class="small dark" id="catAdd">Add</button></div>
           <div class="presets"><span class="hint" style="margin:0">Start from a set:</span>
@@ -206,20 +187,25 @@ footer img{width:72px;height:auto;display:block;margin:0 auto 6px}
             <button class="small" data-preset="glow">Strength / Suggestion</button>
             <button class="small" id="catDone" style="margin-left:auto">Done</button></div>
         </div>
-        <label for="text" class="sr">Comment</label>
-        <textarea id="text" rows="3" placeholder="Pick a category, then start typing to pause the video. Write the strength or suggestion here. Enter posts, Shift+Enter adds a line."></textarea>
-        <div class="compose-row" style="margin-top:8px"><button class="dark" id="postBtn">Post comment</button></div>
+      </div>
+      <div class="controls" style="margin-top:14px">
+        <button class="small" id="back5">Back 5s</button>
+        <button class="small" id="playBtn">Play / Pause</button>
+        <button class="small" id="fwd5">Forward 5s</button>
+        <label for="speed" class="chk">Speed</label>
+        <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+        <span id="clock" class="hint" style="margin:0 0 0 auto" aria-hidden="true">0:00 / 0:00</span>
+      </div>
         <details class="keys">
           <summary>Keyboard shortcuts</summary>
           <label class="chk" style="margin:6px 0"><input type="checkbox" id="kbd" checked> Turn on single-key shortcuts</label>
           <ul>
-            <li><kbd>1</kbd> to <kbd>9</kbd>: add a quick marker for that category</li>
             <li><kbd>K</kbd>: play or pause</li>
             <li><kbd>J</kbd> / <kbd>L</kbd>: back or forward 5 seconds</li>
             <li>Shortcuts do not work while you are typing in a box.</li>
           </ul>
         </details>
-      </div>
+
     </div>
 
     <div class="side">
@@ -408,11 +394,7 @@ function renderCats(){
     <input type="color" value="${esc(k.c)}" data-cid="${esc(k.id)}" data-f="c" aria-label="Color for ${esc(k.n)}">
     <input type="text" value="${esc(k.n)}" data-cid="${esc(k.id)}" data-f="n" aria-label="Name of category ${i+1}">
     <button class="small" data-crm="${esc(k.id)}" aria-label="Remove ${esc(k.n)}">Remove</button></div>`).join('')||'<p class="hint">No categories yet. Add one below.</p>';
-  renderMarkers();
-}
-function renderMarkers(){
-  const cnt={};state.comments.forEach(c=>{const k=keyOf(c);cnt[k]=(cnt[k]||0)+1});
-  $('markers').innerHTML=state.cats.map((k,i)=>`<button class="mkb" data-mk="${esc(k.id)}" style="--c:${esc(k.c)}"${i<9?` aria-keyshortcuts="${i+1}"`:''}>${i<9?`<kbd aria-hidden="true">${i+1}</kbd>`:''}<span>${esc(k.n)}</span><span class="n"><span class="sr">, </span>${cnt[k.id]||0}<span class="sr"> so far${i<9?', key '+(i+1):''}</span></span></button>`).join('')||'<p class="hint">Add categories to use markers.</p>';
+  
 }
 function saveCats(){store.set('vfs-cats',state.cats);save()}
 $('catBtn').addEventListener('click',()=>{const p=$('catPanel');p.hidden=!p.hidden;$('catBtn').setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden)$('catNew').focus()});
@@ -420,7 +402,7 @@ $('catDone').addEventListener('click',()=>{$('catPanel').hidden=true;$('catBtn')
 $('catList').addEventListener('input',e=>{const el=e.target,k=state.cats.find(x=>x.id===el.dataset.cid);if(!k)return;
   k[el.dataset.f]=el.value;
   const sel=$('tag'),v=sel.value;sel.innerHTML=state.cats.map(x=>`<option value="${esc(x.id)}">${esc(x.n)}</option>`).join('');sel.value=v;
-  saveCats();renderMarkers();render()});
+  saveCats();render()});
 $('catList').addEventListener('click',e=>{const b=e.target.closest('[data-crm]');if(!b)return;
   const k=state.cats.find(x=>x.id===b.dataset.crm);
   if(k)state.comments.forEach(c=>{if(c.cat===k.id){c.cn=k.n;c.cc=k.c}});
@@ -484,16 +466,6 @@ function post(){
   if($('resume').checked&&player&&player.playVideo)player.playVideo();
   render();save();
 }
-function addMarker(id){
-  const k=state.cats.find(x=>x.id===id);if(!k)return;
-  if(!state.videoId){toast('Load a video first.');return}
-  const time=t();
-  state.comments.push({id:uid(),t:time,cat:k.id,cn:k.n,cc:k.c,text:'',mk:1});
-  state.comments.sort((a,b)=>a.t-b.t);render();save();
-  const b=document.querySelector(`.mkb[data-mk="${CSS.escape(id)}"]`);if(b){b.classList.add('flash');setTimeout(()=>b.classList.remove('flash'),400)}
-  toast(k.n+' marked at '+fmt(time)+'.');
-}
-$('markers').addEventListener('click',e=>{const b=e.target.closest('[data-mk]');if(b)addMarker(b.dataset.mk)});
 
 function seek(sec){if(player&&player.seekTo){player.seekTo(sec,true);player.pauseVideo()}}
 const shown=()=>filter?state.comments.filter(c=>keyOf(c)===filter):state.comments;
@@ -503,8 +475,8 @@ function render(){
   $('list').innerHTML=L.length?L.map(c=>{const g=catOf(c);return`<div class="c" style="border-left-color:${esc(g.c)}">
     <div class="c-top"><button class="time" data-seek="${c.t}" aria-label="Jump to ${fmt(c.t)}">${fmt(c.t)}</button><span class="tag" style="background:${esc(g.c)};color:${textOn(g.c)}">${esc(g.n)}</span>
     <span class="acts"><button data-edit="${esc(c.id)}">${c.text?'Edit':'Add note'}<span class="sr"> for the ${c.text?'comment':'marker'} at ${fmt(c.t)}</span></button><button data-del="${esc(c.id)}">Delete<span class="sr"> the ${c.text?'comment':'marker'} at ${fmt(c.t)}</span></button></span></div>
-    ${c.text?`<p>${esc(c.text)}</p>`:'<p class="mkr">Marker</p>'}</div>`}).join(''):'<div class="none"><img src="img/lying.webp" alt="">'+(filter?'No comments in this category yet.':'No comments yet. Play the video, then use a quick marker or start typing below it.')+'</div>';
-  renderPins();renderMarkers();renderSummary();renderRubric();
+    ${c.text?`<p>${esc(c.text)}</p>`:'<p class="mkr">Marker</p>'}</div>`}).join(''):'<div class="none"><img src="img/lying.webp" alt="">'+(filter?'No comments in this category yet.':'No comments yet. Play the video and start typing in the box under it.')+'</div>';
+  renderPins();renderSummary();renderRubric();
 }
 function renderPins(){
   const tl=$('timeline');tl.querySelectorAll('.pin').forEach(p=>p.remove());
@@ -566,7 +538,6 @@ $('kbd').addEventListener('change',e=>{store.set('vfs-kbd',e.target.checked);toa
 document.addEventListener('keydown',e=>{
   if(!$('kbd').checked||e.metaKey||e.ctrlKey||e.altKey)return;
   const tg=e.target;if(tg.closest&&tg.closest('input,textarea,select,[contenteditable="true"]'))return;
-  if(/^[1-9]$/.test(e.key)){const k=state.cats[+e.key-1];if(k){e.preventDefault();addMarker(k.id)}return}
   const key=e.key.toLowerCase();
   if(key==='k'){e.preventDefault();toggle()}else if(key==='j'){e.preventDefault();nudge(-5)}else if(key==='l'){e.preventDefault();nudge(5)}
 });
