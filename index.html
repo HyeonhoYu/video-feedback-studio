@@ -472,13 +472,13 @@ function post(){
   render();save();
 }
 
-function seek(sec){if(player&&player.seekTo){player.seekTo(sec,true);player.pauseVideo()}}
+function seek(sec,play){if(player&&player.seekTo){player.seekTo(sec,true);play?player.playVideo():player.pauseVideo()}}
 const shown=()=>filter?state.comments.filter(c=>keyOf(c)===filter):state.comments;
 function render(){
   const L=shown(),all=state.comments.length;
   $('count').textContent=all?(filter?`(${L.length} of ${all})`:`(${all})`):'';
   $('list').innerHTML=L.length?L.map(c=>{const g=catOf(c);return`<div class="c" style="border-left-color:${esc(g.c)}">
-    <div class="c-top"><button class="time" data-seek="${c.t}" aria-label="Jump to ${fmt(c.t)}">${fmt(c.t)}</button><span class="tag" style="background:${esc(g.c)};color:${textOn(g.c)}">${esc(g.n)}</span>
+    <div class="c-top"><button class="time" data-seek="${c.t}" aria-label="Play from ${fmt(c.t)}">${fmt(c.t)}</button><span class="tag" style="background:${esc(g.c)};color:${textOn(g.c)}">${esc(g.n)}</span>
     <span class="acts"><button data-edit="${esc(c.id)}">${c.text?'Edit':'Add note'}<span class="sr"> for the ${c.text?'comment':'marker'} at ${fmt(c.t)}</span></button><button data-del="${esc(c.id)}">Delete<span class="sr"> the ${c.text?'comment':'marker'} at ${fmt(c.t)}</span></button></span></div>
     ${c.text?`<p>${esc(c.text)}</p>`:'<p class="mkr">Marker</p>'}</div>`}).join(''):'<div class="none"><img src="img/lying.webp" alt="">'+(filter?'No comments in this category yet.':'No comments yet. Play the video and start typing in the box under it.')+'</div>';
   renderPins();renderSummary();renderRubric();
@@ -492,7 +492,7 @@ function renderPins(){
 }
 $('list').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.seek)seek(+b.dataset.seek);
+  if(b.dataset.seek){seek(+b.dataset.seek,true);pendingTime=null}
   if(b.dataset.del){state.comments=state.comments.filter(c=>c.id!==b.dataset.del);render();save();toast('Deleted.');$('list').focus()}
   if(b.dataset.edit){const c=state.comments.find(x=>x.id===b.dataset.edit);if(!c)return;
     editing=c.id;pendingTime=c.t;$('text').value=c.text;if(state.cats.some(k=>k.id===c.cat))$('tag').value=c.cat;$('stamp').textContent='editing '+fmt(c.t);
