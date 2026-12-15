@@ -85,6 +85,12 @@ td input,td select{padding:8px}
 .rv b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
 .rv small{font-weight:400;font-size:12px;color:var(--muted)}
 .rv.on{border:2px solid var(--accent);background:#fff5f3}
+.catpanel{margin:4px 0 12px;padding:14px;border:1px dashed #c9ccd8;border-radius:12px;background:#fafbfc}
+.catpanel[hidden]{display:none}
+.catrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.catrow input[type=color]{width:44px;height:40px;padding:2px;flex:none;cursor:pointer}
+.catrow input[type=text]{flex:1}
+.presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 footer{text-align:center;font-size:13px;color:var(--muted);padding:0 16px 30px}
@@ -135,10 +141,21 @@ footer a{color:var(--muted)}
       <div class="compose">
         <div class="compose-row">
           <span class="stamp" id="stamp">at 0:00</span>
-          <select id="tag" style="width:auto"></select>
+          <select id="tag" style="width:auto" aria-label="Category"></select>
+          <button class="small" id="catBtn" aria-expanded="false">Edit categories</button>
           <label class="chk"><input type="checkbox" id="resume" checked> Resume after posting</label>
         </div>
-        <textarea id="text" rows="3" placeholder="Start typing to pause the video and comment at this moment. Enter posts, Shift+Enter adds a line."></textarea>
+        <div class="catpanel" id="catPanel" hidden>
+          <label>Categories for this review (also used for new reviews)</label>
+          <div id="catList"></div>
+          <div class="catrow"><input type="text" id="catNew" placeholder="Add a category, e.g. Transitions"><button class="small dark" id="catAdd">Add</button></div>
+          <div class="presets"><span class="hint" style="margin:0">Start from a set:</span>
+            <button class="small" data-preset="teach">Teaching observation</button>
+            <button class="small" data-preset="present">Presentation</button>
+            <button class="small" data-preset="glow">Strength / Suggestion</button>
+            <button class="small" id="catDone" style="margin-left:auto">Done</button></div>
+        </div>
+        <textarea id="text" rows="3" placeholder="Pick a category, then start typing to pause the video. Write the strength or suggestion here. Enter posts, Shift+Enter adds a line."></textarea>
         <div class="compose-row" style="margin-top:8px"><button class="dark" id="postBtn">Post comment</button></div>
       </div>
     </div>
@@ -184,7 +201,14 @@ footer a{color:var(--muted)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script>
 {
-const TAGS=[{n:'Strength',c:'#1f9d6b'},{n:'Suggestion',c:'#e08a00'},{n:'Question',c:'#2b59c3'},{n:'Note',c:'#7a7f93'}];
+const LEGACY=[{n:'Strength',c:'#1f9d6b'},{n:'Suggestion',c:'#e08a00'},{n:'Question',c:'#2b59c3'},{n:'Note',c:'#7a7f93'}];
+const PAL=['#2b59c3','#e8553d','#1f9d6b','#e08a00','#8a4fd1','#0f9bb0','#c2407a','#6b7a1f','#b5651d','#7a7f93'];
+const PRESETS={
+  teach:['Classroom Management','Student Behavior','Instruction','Questioning','Student Engagement','Assessment','Other'],
+  present:['Content','Organization','Delivery','Visuals','Other'],
+  glow:['Strength','Suggestion','Question','Note']};
+const mkCats=names=>names.map((n,i)=>({id:Math.random().toString(36).slice(2,9),n,c:PAL[i%PAL.length]}));
+function defaultCats(){try{const d=JSON.parse(localStorage.getItem('vfs-cats')||'null');if(Array.isArray(d)&&d.length)return JSON.parse(JSON.stringify(d))}catch(e){}return mkCats(PRESETS.teach)}
 const DEFAULT_RUBRIC=[
   {name:'Content and accuracy',score:'',max:4,note:''},
   {name:'Organization and clarity',score:'',max:4,note:''},
@@ -201,7 +225,7 @@ let reviews={},curId=null,state=blank();
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let player=null,apiReady=false,pendingId=null,pendingTime=null,duration=0,editing=null;
 
-function blank(){return{videoId:'',url:'',student:'',assignment:'',reviewer:'',comments:[],rubric:JSON.parse(JSON.stringify(DEFAULT_RUBRIC)),overall:''}}
+function blank(){return{videoId:'',url:'',student:'',assignment:'',reviewer:'',cats:defaultCats(),comments:[],rubric:JSON.parse(JSON.stringify(DEFAULT_RUBRIC)),overall:''}}
 
 function parseId(u){
   u=(u||'').trim();
@@ -227,7 +251,44 @@ $('reviews').addEventListener('click',e=>{const b=e.target.closest('button');if(
   if(b.dataset.rv&&b.dataset.rv!==curId){save();openReview(b.dataset.rv)}});
 const t=()=>player&&player.getCurrentTime?player.getCurrentTime():0;
 
-$('tag').innerHTML=TAGS.map((g,i)=>`<option value="${i}">${g.n}</option>`).join('');
+function catOf(c){
+  const k=(state.cats||[]).find(x=>x.id===c.cat);if(k)return k;
+  if(c.cn)return{n:c.cn,c:c.cc||'#7a7f93'};
+  return LEGACY[c.tag]||LEGACY[3];
+}
+function renderCats(){
+  const sel=$('tag'),prev=sel.value;
+  sel.innerHTML=state.cats.map(k=>`<option value="${esc(k.id)}">${esc(k.n)}</option>`).join('');
+  if(state.cats.some(k=>k.id===prev))sel.value=prev;
+  $('catList').innerHTML=state.cats.map(k=>`<div class="catrow">
+    <input type="color" value="${esc(k.c)}" data-cid="${esc(k.id)}" data-f="c" aria-label="Color for ${esc(k.n)}">
+    <input type="text" value="${esc(k.n)}" data-cid="${esc(k.id)}" data-f="n" aria-label="Category name">
+    <button class="small" data-crm="${esc(k.id)}">Remove</button></div>`).join('')||'<p class="hint">No categories yet. Add one below.</p>';
+}
+function saveCats(){try{localStorage.setItem('vfs-cats',JSON.stringify(state.cats))}catch(e){}save()}
+$('catBtn').addEventListener('click',()=>{const p=$('catPanel');p.hidden=!p.hidden;$('catBtn').setAttribute('aria-expanded',String(!p.hidden))});
+$('catDone').addEventListener('click',()=>{$('catPanel').hidden=true;$('catBtn').setAttribute('aria-expanded','false')});
+$('catList').addEventListener('input',e=>{const el=e.target,k=state.cats.find(x=>x.id===el.dataset.cid);if(!k)return;
+  k[el.dataset.f]=el.dataset.f==='n'?el.value:el.value;
+  const sel=$('tag'),v=sel.value;sel.innerHTML=state.cats.map(x=>`<option value="${esc(x.id)}">${esc(x.n)}</option>`).join('');sel.value=v;
+  saveCats();render()});
+$('catList').addEventListener('click',e=>{const b=e.target.closest('[data-crm]');if(!b)return;
+  const k=state.cats.find(x=>x.id===b.dataset.crm);
+  if(k)state.comments.forEach(c=>{if(c.cat===k.id){c.cn=k.n;c.cc=k.c}});
+  state.cats=state.cats.filter(x=>x.id!==b.dataset.crm);renderCats();saveCats();render()});
+function addCat(){const n=$('catNew').value.trim();if(!n)return;
+  if(state.cats.some(k=>k.n.toLowerCase()===n.toLowerCase())){toast('That category already exists.');return}
+  state.cats.push({id:Math.random().toString(36).slice(2,9),n,c:PAL[state.cats.length%PAL.length]});
+  $('catNew').value='';renderCats();saveCats()}
+$('catAdd').addEventListener('click',addCat);
+$('catNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addCat()}});
+$('catPanel').addEventListener('click',e=>{const b=e.target.closest('[data-preset]');if(!b)return;
+  state.comments.forEach(c=>{const k=catOf(c);c.cn=k.n;c.cc=k.c});
+  const have=new Set(state.cats.map(k=>k.n.toLowerCase()));
+  const add=mkCats(PRESETS[b.dataset.preset]).filter(k=>!have.has(k.n.toLowerCase()));
+  if(!state.comments.length)state.cats=mkCats(PRESETS[b.dataset.preset]);else state.cats=state.cats.concat(add);
+  state.cats.forEach((k,i)=>{if(!k.c)k.c=PAL[i%PAL.length]});
+  renderCats();saveCats();render();toast(state.comments.length?'Set added. Existing categories were kept.':'Category set loaded.')});
 
 // YouTube API
 const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
@@ -267,8 +328,10 @@ function post(){
   if(!text)return;
   if(!state.videoId){toast('Load a video first.');return}
   const time=pendingTime??t();
-  if(editing){const c=state.comments.find(x=>x.id===editing);if(c){c.text=text;c.tag=+$('tag').value}editing=null;$('postBtn').textContent='Post comment'}
-  else state.comments.push({id:Date.now()+Math.random().toString(36).slice(2,6),t:time,tag:+$('tag').value,text});
+  const k=state.cats.find(x=>x.id===$('tag').value);
+  if(!k){toast('Add a category first.');return}
+  if(editing){const c=state.comments.find(x=>x.id===editing);if(c){c.text=text;c.cat=k.id;c.cn=k.n;c.cc=k.c;delete c.tag}editing=null;$('postBtn').textContent='Post comment'}
+  else state.comments.push({id:Date.now()+Math.random().toString(36).slice(2,6),t:time,cat:k.id,cn:k.n,cc:k.c,text});
   state.comments.sort((a,b)=>a.t-b.t);
   $('text').value='';pendingTime=null;
   if($('resume').checked&&player&&player.playVideo)player.playVideo();
@@ -280,8 +343,8 @@ function seek(sec){if(player&&player.seekTo){player.seekTo(sec,true);player.paus
 function render(){
   const L=state.comments;
   $('count').textContent=L.length?`(${L.length})`:'';
-  $('list').innerHTML=L.length?L.map(c=>{const g=TAGS[c.tag]||TAGS[3];return`<div class="c" style="border-left-color:${g.c}">
-    <div class="c-top"><button class="time" data-seek="${c.t}">${fmt(c.t)}</button><span class="tag" style="background:${g.c}">${g.n}</span>
+  $('list').innerHTML=L.length?L.map(c=>{const g=catOf(c);return`<div class="c" style="border-left-color:${esc(g.c)}">
+    <div class="c-top"><button class="time" data-seek="${c.t}">${fmt(c.t)}</button><span class="tag" style="background:${esc(g.c)}">${esc(g.n)}</span>
     <span class="acts"><button data-edit="${esc(c.id)}">Edit</button><button data-del="${esc(c.id)}">Delete</button></span></div>
     <p>${esc(c.text)}</p></div>`}).join(''):'<div class="none"><img src="img/lying.webp" alt="">No comments yet. Play the video and start typing below it.</div>';
   renderPins();renderRubric();
@@ -290,7 +353,7 @@ function renderPins(){
   const tl=$('timeline');tl.querySelectorAll('.pin').forEach(p=>p.remove());
   if(!duration)return;
   state.comments.forEach(c=>{const p=document.createElement('div');p.className='pin';
-    p.style.left=(c.t/duration*100)+'%';p.style.background=(TAGS[c.tag]||TAGS[3]).c;
+    p.style.left=(c.t/duration*100)+'%';p.style.background=catOf(c).c;
     p.title=fmt(c.t)+'  '+c.text.slice(0,60);p.dataset.seek=c.t;tl.appendChild(p)});
 }
 $('list').addEventListener('click',e=>{
@@ -298,7 +361,7 @@ $('list').addEventListener('click',e=>{
   if(b.dataset.seek)seek(+b.dataset.seek);
   if(b.dataset.del){state.comments=state.comments.filter(c=>c.id!==b.dataset.del);render();save()}
   if(b.dataset.edit){const c=state.comments.find(x=>x.id===b.dataset.edit);if(!c)return;
-    editing=c.id;pendingTime=c.t;$('text').value=c.text;$('tag').value=c.tag;$('stamp').textContent='editing '+fmt(c.t);
+    editing=c.id;pendingTime=c.t;$('text').value=c.text;if(state.cats.some(k=>k.id===c.cat))$('tag').value=c.cat;$('stamp').textContent='editing '+fmt(c.t);
     $('postBtn').textContent='Save edit';$('text').focus()}
 });
 $('timeline').addEventListener('click',e=>{
@@ -349,9 +412,9 @@ $('pdfBtn').addEventListener('click',()=>{
   doc.textWithLink(state.videoId?vurl:'-',M+80,y,{url:vurl});doc.setTextColor(20,24,43);y+=22;
   const head={fillColor:[20,24,43],textColor:255,fontStyle:'bold'};
   doc.autoTable({startY:y,margin:{left:M,right:M},headStyles:head,styles:{fontSize:10,cellPadding:6,valign:'top'},
-    head:[['Time','Type','Comment']],
-    body:state.comments.length?state.comments.map(c=>[fmt(c.t),(TAGS[c.tag]||TAGS[3]).n,c.text]):[['-','-','No comments.']],
-    columnStyles:{0:{cellWidth:52,textColor:[43,89,195],fontStyle:'bold'},1:{cellWidth:74}},
+    head:[['Time','Category','Comment']],
+    body:state.comments.length?state.comments.map(c=>[fmt(c.t),catOf(c).n,c.text]):[['-','-','No comments.']],
+    columnStyles:{0:{cellWidth:52,textColor:[43,89,195],fontStyle:'bold'},1:{cellWidth:110}},
     didDrawCell:d=>{if(d.section==='body'&&d.column.index===0&&state.comments[d.row.index])
       doc.link(d.cell.x,d.cell.y,d.cell.width,d.cell.height,{url:`https://youtu.be/${state.videoId}?t=${Math.floor(state.comments[d.row.index].t)}`})}});
   const[s,m]=totals();
@@ -367,7 +430,7 @@ $('pdfBtn').addEventListener('click',()=>{
   doc.save(fileBase()+'.pdf');toast('PDF downloaded.');
 });
 
-function buildDocx(D,st,TAGS,fmt,totals,overall){
+function buildDocx(D,st,catOf,fmt,totals,overall){
   const F='Calibri',ink='14182B',blue='2B59C3';
   const run=(text,o={})=>new D.TextRun(Object.assign({text:String(text??''),font:F,size:22},o));
   const link=(text,url)=>new D.ExternalHyperlink({link:url,children:[run(text,{color:blue,underline:{}})]});
@@ -381,8 +444,8 @@ function buildDocx(D,st,TAGS,fmt,totals,overall){
   const meta=[['Student',st.student],['Assignment',st.assignment],['Reviewer',st.reviewer],['Date',new Date().toLocaleDateString()]]
     .map(([k,v])=>new D.Paragraph({spacing:{after:40},children:[run(k+': ',{bold:true}),run(v||'-')]}));
   meta.push(new D.Paragraph({spacing:{after:40},children:[run('Video: ',{bold:true}),st.videoId?link(vurl,vurl):run('-')]}));
-  const cRows=[new D.TableRow({tableHeader:true,children:[hcell('Time',12),hcell('Type',16),hcell('Comment',72)]})];
-  if(st.comments.length)st.comments.forEach(c=>{const g=TAGS[c.tag]||TAGS[3];
+  const cRows=[new D.TableRow({tableHeader:true,children:[hcell('Time',12),hcell('Category',20),hcell('Comment',68)]})];
+  if(st.comments.length)st.comments.forEach(c=>{const g=catOf(c);
     cRows.push(new D.TableRow({children:[
       cell([link(fmt(c.t),`https://youtu.be/${st.videoId}?t=${Math.floor(c.t)}`)]),
       cell([run(g.n,{bold:true,color:g.c.replace('#','')})]),
@@ -406,7 +469,7 @@ function loadDocx(){return new Promise((ok,no)=>{if(window.docx)return ok(window
 $('docBtn').addEventListener('click',async()=>{
   readMeta();const b=$('docBtn');b.disabled=true;b.textContent='Preparing...';
   try{const D=await loadDocx();
-    const blob=await D.Packer.toBlob(buildDocx(D,state,TAGS,fmt,totals,$('overall').value.trim()));
+    const blob=await D.Packer.toBlob(buildDocx(D,state,catOf,fmt,totals,$('overall').value.trim()));
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fileBase()+'.docx';
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Word file downloaded.')}
   catch(e){toast('Word export did not work. Please try again.')}
@@ -424,7 +487,7 @@ $('clearBtn').addEventListener('click',()=>{
   delete reviews[curId];const left=Object.keys(reviews).sort((a,b)=>(reviews[b].updated||0)-(reviews[a].updated||0));
   curId=null;if(left.length)openReview(left[0]);else newReview();toast('Review deleted.')});
 
-function fill(){$('url').value=state.url||'';$('student').value=state.student||'';$('assign').value=state.assignment||'';$('reviewer').value=state.reviewer||'';$('overall').value=state.overall||'';render()}
+function fill(){$('url').value=state.url||'';$('student').value=state.student||'';$('assign').value=state.assignment||'';$('reviewer').value=state.reviewer||'';$('overall').value=state.overall||'';if(!Array.isArray(state.cats)||!state.cats.length)state.cats=defaultCats();renderCats();render()}
 
 $('loadBtn').addEventListener('click',loadVideo);
 $('url').addEventListener('keydown',e=>{if(e.key==='Enter')loadVideo()});
